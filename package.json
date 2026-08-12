@@ -1,0 +1,13 @@
+{
+  "name": "bhulekh-telegram-bot",
+  "version": "1.0.0",
+  "description": "Telegram Bot for UP Bhulekh Khatauni Extraction using Puppeteer",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "node-telegram-bot-api": "^0.66.0",
+    "puppeteer": "^22.0.0"
+  }
+}
