@@ -55,74 +55,68 @@ async function typeUsingVirtualKeypad(page, textToType) {
     }
 }
 
-// Helper: Perform Common Search Steps (District, Tehsil, Village, Keypad Input)
+// Helper: Perform Common Search Steps (Bina Search Box Ke Direct Click)
 async function performNavigationAndSearch(page, session) {
-    // 1. Goto website (Timeout badha kar 60 seconds kar diya)
     await page.goto('https://upbhulekh.gov.in/public/v_khatauni.jsp', { waitUntil: 'domcontentloaded', timeout: 60000 });
 
-    // 2. Select District (Wait time badha kar 45 seconds kar diya)
-    await page.waitForSelector('input[placeholder="Search District..."]', { timeout: 45000 });
-    await page.type('input[placeholder="Search District..."]', FIXED_DISTRICT);
-    await page.evaluate((districtName) => {
-        const rows = Array.from(document.querySelectorAll('#districtTable td, #district_table td'));
-        const match = rows.find(el => el.textContent.trim().toLowerCase().includes(districtName.toLowerCase()));
-        if (match) match.click();
-    }, FIXED_DISTRICT);
+    // Yeh ek super-smart clicker hai jo screen par text dhoondh kar us par click karta hai
+    const clickText = async (texts) => {
+        await page.waitForFunction((searchTexts) => {
+            const elements = Array.from(document.querySelectorAll('td, li, a, span, div, option'));
+            
+            // 1. Pehle exact matching text dhoondho
+            for (let el of elements) {
+                if (el.textContent && el.offsetParent !== null) { 
+                    const elText = el.textContent.trim().toLowerCase();
+                    if (searchTexts.some(t => elText === t.toLowerCase())) {
+                        el.click();
+                        return true;
+                    }
+                }
+            }
+            
+            // 2. Agar exact na mile, toh milta-julta (partial) text dhoondho
+            for (let el of elements) {
+                if (el.textContent && el.offsetParent !== null) { 
+                    const elText = el.textContent.trim().toLowerCase();
+                    if (searchTexts.some(t => elText.includes(t.toLowerCase()))) {
+                        el.click();
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }, { timeout: 30000 }, texts);
+        await new Promise(r => setTimeout(r, 1500)); // Click karne ke baad thoda wait (AJAX load hone ke liye)
+    };
 
-    await new Promise(r => setTimeout(r, 1500));
+    // 1. Zila (District) Select Karein (Hindi & English dono support)
+    await clickText(['Shahjahanpur', 'शाहजहांपुर', 'शाहजहाँपुर']);
 
-    // 3. Select Tehsil
-    await page.waitForSelector('input[placeholder="Search Tehsil..."]', { timeout: 45000 });
-    await page.type('input[placeholder="Search Tehsil..."]', session.tehsil);
-    await page.evaluate((tehsilName) => {
-        const rows = Array.from(document.querySelectorAll('#tehsilTable td, #tehsil_table td'));
-        const match = rows.find(el => el.textContent.trim().toLowerCase().includes(tehsilName.toLowerCase()));
-        if (match) match.click();
-    }, session.tehsil);
+    // 2. Tehsil Select Karein
+    await clickText([session.tehsil]);
 
-    await new Promise(r => setTimeout(r, 1500));
+    // 3. Gaon Select Karein
+    await clickText([session.village]);
 
-    // 4. Select Village
-    await page.waitForSelector('input[placeholder*="Search Village"], input[placeholder*="gaon"], #village_search', { timeout: 45000 });
-    const villageInput = await page.$('input[placeholder*="Search Village"], input[placeholder*="gaon"], #village_search');
-    if (villageInput) {
-        await villageInput.type(session.village);
-    }
-    await page.evaluate((villageName) => {
-        const rows = Array.from(document.querySelectorAll('#villageTable td, #village_table td'));
-        const match = rows.find(el => el.textContent.trim().toLowerCase().includes(villageName.toLowerCase()));
-        if (match) match.click();
-    }, session.village);
-
-    await new Promise(r => setTimeout(r, 1500));
-
-    // 5. Tab Selection & Virtual Keypad Click Logic
+    // 4. Tab Selection & Virtual Keypad Click Logic
     if (session.searchType === 'GATA') {
-        await page.evaluate(() => {
-            const tab = Array.from(document.querySelectorAll('td, a, button, li')).find(el => el.textContent.includes('गटा संख्या'));
-            if (tab) tab.click();
-        });
+        await clickText(['गटा संख्या', 'खसरा', 'Gata']);
         await new Promise(r => setTimeout(r, 1000));
         await typeUsingVirtualKeypad(page, session.searchValue);
     } else if (session.searchType === 'KHATA') {
-        await page.evaluate(() => {
-            const tab = Array.from(document.querySelectorAll('td, a, button, li')).find(el => el.textContent.includes('खाता संख्या'));
-            if (tab) tab.click();
-        });
+        await clickText(['खाता संख्या', 'Khata']);
         await new Promise(r => setTimeout(r, 1000));
         await typeUsingVirtualKeypad(page, session.searchValue);
     } else if (session.searchType === 'NAME') {
-        await page.evaluate(() => {
-            const tab = Array.from(document.querySelectorAll('td, a, button, li')).find(el => el.textContent.includes('खातेदार के नाम'));
-            if (tab) tab.click();
-        });
+        await clickText(['खातेदार के नाम', 'Name']);
         await new Promise(r => setTimeout(r, 1000));
         await typeUsingVirtualKeypad(page, session.searchValue);
     }
 
     await new Promise(r => setTimeout(r, 1000));
 
-    // 6. Click "khoje" / Search Button
+    // 5. Click "khoje" / Search Button
     await page.evaluate(() => {
         const searchBtns = Array.from(document.querySelectorAll('button, input[type="button"], a, td'));
         const btn = searchBtns.find(el => el.textContent.trim() === 'खोजें' || (el.value && el.value.trim() === 'खोजें'));
