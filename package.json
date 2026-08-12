@@ -1,0 +1,14 @@
+{
+  "name": "bhulekh-telegram-bot",
+  "version": "1.3.0",
+  "description": "Telegram Bot for UP Bhulekh Khatauni Extraction - Render Fixes",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js",
+    "postinstall": "npx puppeteer install"
+  },
+  "dependencies": {
+    "node-telegram-bot-api": "^0.66.0",
+    "puppeteer": "^22.0.0"
+  }
+}
