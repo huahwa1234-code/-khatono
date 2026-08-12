@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 
-// Render / Netlify Keep-Alive Server
+// Render / Netlify Keep-Alive Server (Isse render nahi soyega)
 const PORT = process.env.PORT || 3000;
 http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
@@ -42,7 +42,7 @@ const getBrowser = async () => {
     });
 };
 
-// Helper: Virtual On-Screen Keypad Buttons Clicks
+// Helper: Virtual On-Screen Keypad Buttons Clicks (Hindi & Numbers clicker)
 async function typeUsingVirtualKeypad(page, textToType) {
     const chars = textToType.split('');
     for (let char of chars) {
@@ -57,10 +57,11 @@ async function typeUsingVirtualKeypad(page, textToType) {
 
 // Helper: Perform Common Search Steps (District, Tehsil, Village, Keypad Input)
 async function performNavigationAndSearch(page, session) {
-    await page.goto('https://upbhulekh.gov.in/public/v_khatauni.jsp', { waitUntil: 'networkidle2', timeout: 35000 });
+    // 1. Goto website (Timeout badha kar 60 seconds kar diya)
+    await page.goto('https://upbhulekh.gov.in/public/v_khatauni.jsp', { waitUntil: 'domcontentloaded', timeout: 60000 });
 
-    // Select District
-    await page.waitForSelector('input[placeholder="Search District..."]', { timeout: 15000 });
+    // 2. Select District (Wait time badha kar 45 seconds kar diya)
+    await page.waitForSelector('input[placeholder="Search District..."]', { timeout: 45000 });
     await page.type('input[placeholder="Search District..."]', FIXED_DISTRICT);
     await page.evaluate((districtName) => {
         const rows = Array.from(document.querySelectorAll('#districtTable td, #district_table td'));
@@ -70,8 +71,8 @@ async function performNavigationAndSearch(page, session) {
 
     await new Promise(r => setTimeout(r, 1500));
 
-    // Select Tehsil
-    await page.waitForSelector('input[placeholder="Search Tehsil..."]', { timeout: 15000 });
+    // 3. Select Tehsil
+    await page.waitForSelector('input[placeholder="Search Tehsil..."]', { timeout: 45000 });
     await page.type('input[placeholder="Search Tehsil..."]', session.tehsil);
     await page.evaluate((tehsilName) => {
         const rows = Array.from(document.querySelectorAll('#tehsilTable td, #tehsil_table td'));
@@ -81,8 +82,8 @@ async function performNavigationAndSearch(page, session) {
 
     await new Promise(r => setTimeout(r, 1500));
 
-    // Select Village
-    await page.waitForSelector('input[placeholder*="Search Village"], input[placeholder*="gaon"], #village_search', { timeout: 15000 });
+    // 4. Select Village
+    await page.waitForSelector('input[placeholder*="Search Village"], input[placeholder*="gaon"], #village_search', { timeout: 45000 });
     const villageInput = await page.$('input[placeholder*="Search Village"], input[placeholder*="gaon"], #village_search');
     if (villageInput) {
         await villageInput.type(session.village);
@@ -95,7 +96,7 @@ async function performNavigationAndSearch(page, session) {
 
     await new Promise(r => setTimeout(r, 1500));
 
-    // Tab Selection & Virtual Keypad Click Logic
+    // 5. Tab Selection & Virtual Keypad Click Logic
     if (session.searchType === 'GATA') {
         await page.evaluate(() => {
             const tab = Array.from(document.querySelectorAll('td, a, button, li')).find(el => el.textContent.includes('गटा संख्या'));
@@ -121,7 +122,7 @@ async function performNavigationAndSearch(page, session) {
 
     await new Promise(r => setTimeout(r, 1000));
 
-    // Click "khoje" / Search Button
+    // 6. Click "khoje" / Search Button
     await page.evaluate(() => {
         const searchBtns = Array.from(document.querySelectorAll('button, input[type="button"], a, td'));
         const btn = searchBtns.find(el => el.textContent.trim() === 'खोजें' || (el.value && el.value.trim() === 'खोजें'));
@@ -131,7 +132,10 @@ async function performNavigationAndSearch(page, session) {
     await new Promise(r => setTimeout(r, 2000));
 }
 
-// Telegram Flow
+// ============================================
+// Telegram Flow Handlers
+// ============================================
+
 bot.onText(/\/start/, (msg) => {
     const chatId = msg.chat.id;
     userSessions.set(chatId, { step: 'AWAITING_TEHSIL' });
@@ -247,6 +251,10 @@ bot.on('callback_query', (query) => {
     bot.sendMessage(chatId, searchTypePrompt);
 });
 
+// ============================================
+// Core Data Fetching Functions
+// ============================================
+
 async function fetchMatchingRecords(session) {
     const browser = await getBrowser();
     const page = await browser.newPage();
@@ -283,21 +291,27 @@ async function generateKhatauniPDF(session, selectedRecord) {
                 clickable.click();
             }
         }, selectedRecord.id);
+        
         await new Promise(r => setTimeout(r, 1000));
+        
         await page.evaluate(() => {
             const btns = Array.from(document.querySelectorAll('button, input[type="button"], a, input[type="submit"]'));
             const btn = btns.find(el => el.textContent.includes('उद्धरण') || (el.value && el.value.includes('उद्धरण')));
             if (btn) btn.click();
         });
+        
         await new Promise(r => setTimeout(r, 3000));
+        
         const pdfFileName = `Khatauni_${Date.now()}.pdf`;
         const pdfPath = path.join(__dirname, pdfFileName);
+        
         await page.pdf({
             path: pdfPath,
             format: 'A4',
             printBackground: true,
             margin: { top: '20px', right: '20px', bottom: '20px', left: '20px' }
         });
+        
         await browser.close();
         return pdfPath;
     } catch (err) {
